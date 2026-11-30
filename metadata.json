@@ -1,0 +1,6 @@
+{
+  "name": "VitalSense",
+  "description": "AI-powered daily symptom check-in, virtual doctor chat, and early health risk insights companion.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

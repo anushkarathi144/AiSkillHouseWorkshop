@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">VitalSense</string>
+    <string name="brand_title">VitalSense</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_check_in">Check-in</string>
+    <string name="nav_virtual_doc">Virtual Doc</string>
+    <string name="nav_insights">Insights</string>
+    <string name="header_home">Home</string>
+    <string name="header_check_in">Check In</string>
+    <string name="header_virtual_doc">Virtual Doc</string>
+    <string name="header_insights">Insights</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="sign_out">Sign out</string>
+    <string name="preliminary_guidance_only">Preliminary Guidance Only</string>
+</resources>

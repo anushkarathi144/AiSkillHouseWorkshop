@@ -1,0 +1,184 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.currentStreak is int && data.currentStreak >= 0 && data.currentStreak <= 3650 &&
+             (!('lastCheckInDate' in data) || (data.lastCheckInDate is string && data.lastCheckInDate.size() <= 20)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSymptomCheckIn(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.dateKey is string && data.dateKey.size() >= 8 && data.dateKey.size() <= 16 &&
+             data.dayLabel is string && data.dayLabel.size() >= 2 && data.dayLabel.size() <= 12 &&
+             data.energyScore is int && data.energyScore >= 1 && data.energyScore <= 10 &&
+             data.symptoms is list && data.symptoms.size() <= 15 &&
+             (data.symptoms.size() == 0 || data.symptoms[0] is string) &&
+             data.severity in ['Mild', 'Moderate', 'Severe'] &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 500)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSelfCareStep(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.description is string && data.description.size() >= 1 && data.description.size() <= 300 &&
+             data.iconKey is string && data.iconKey.size() >= 1 && data.iconKey.size() <= 40 &&
+             data.completed is bool &&
+             data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 20 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChatMessage(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.sender in ['user', 'doctor'] &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 4000 &&
+             (!('quickReplies' in data) || (data.quickReplies is list && data.quickReplies.size() <= 5 && (data.quickReplies.size() == 0 || data.quickReplies[0] is string))) &&
+             data.hasAssessmentCard is bool &&
+             (!('assessmentTitle' in data) || (data.assessmentTitle is string && data.assessmentTitle.size() <= 120)) &&
+             (!('assessmentSummary' in data) || (data.assessmentSummary is string && data.assessmentSummary.size() <= 500)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidHealthInsight(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.riskLevel is string && data.riskLevel.size() >= 1 && data.riskLevel.size() <= 80 &&
+             data.riskTier in ['low', 'moderate', 'elevated'] &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 1000 &&
+             data.confidenceLabel is string && data.confidenceLabel.size() >= 1 && data.confidenceLabel.size() <= 80 &&
+             data.confidenceSubtitle is string && data.confidenceSubtitle.size() >= 1 && data.confidenceSubtitle.size() <= 120 &&
+             data.healthScore is int && data.healthScore >= 0 && data.healthScore <= 100 &&
+             data.healthLabel is string && data.healthLabel.size() >= 1 && data.healthLabel.size() <= 40 &&
+             data.statusHeadline is string && data.statusHeadline.size() >= 1 && data.statusHeadline.size() <= 160 &&
+             data.alertTitle is string && data.alertTitle.size() >= 1 && data.alertTitle.size() <= 100 &&
+             data.alertDescription is string && data.alertDescription.size() >= 1 && data.alertDescription.size() <= 240 &&
+             data.redFlags is list && data.redFlags.size() <= 10 &&
+             (data.redFlags.size() == 0 || data.redFlags[0] is string) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get, list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'currentStreak', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'currentStreak', 'lastCheckInDate', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'currentStreak', 'lastCheckInDate', 'updatedAt']);
+
+      allow delete: if isOwner(userId);
+
+      match /checkins/{checkinId} {
+        allow get: if isOwner(userId) && isValidId(checkinId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(checkinId) &&
+                         incoming().keys().hasAll(['userId', 'dateKey', 'dayLabel', 'energyScore', 'symptoms', 'severity', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'dateKey', 'dayLabel', 'energyScore', 'symptoms', 'severity', 'note', 'createdAt', 'updatedAt']) &&
+                         isValidSymptomCheckIn(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(checkinId) &&
+                         isValidSymptomCheckIn(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['dateKey', 'dayLabel', 'energyScore', 'symptoms', 'severity', 'note', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(checkinId);
+      }
+
+      match /selfCare/{stepId} {
+        allow get: if isOwner(userId) && isValidId(stepId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(stepId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'description', 'iconKey', 'completed', 'sortOrder', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'description', 'iconKey', 'completed', 'sortOrder', 'createdAt', 'updatedAt']) &&
+                         isValidSelfCareStep(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(stepId) &&
+                         isValidSelfCareStep(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'iconKey', 'completed', 'sortOrder', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(stepId);
+      }
+
+      match /chatMessages/{messageId} {
+        allow get: if isOwner(userId) && isValidId(messageId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(messageId) &&
+                         incoming().keys().hasAll(['userId', 'sender', 'text', 'hasAssessmentCard', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'sender', 'text', 'quickReplies', 'hasAssessmentCard', 'assessmentTitle', 'assessmentSummary', 'createdAt']) &&
+                         isValidChatMessage(incoming());
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(messageId);
+      }
+
+      match /insights/{insightId} {
+        allow get: if isOwner(userId) && isValidId(insightId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(insightId) &&
+                         incoming().keys().hasAll(['userId', 'riskLevel', 'riskTier', 'summary', 'confidenceLabel', 'confidenceSubtitle', 'healthScore', 'healthLabel', 'statusHeadline', 'alertTitle', 'alertDescription', 'redFlags', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'riskLevel', 'riskTier', 'summary', 'confidenceLabel', 'confidenceSubtitle', 'healthScore', 'healthLabel', 'statusHeadline', 'alertTitle', 'alertDescription', 'redFlags', 'createdAt', 'updatedAt']) &&
+                         isValidHealthInsight(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(insightId) &&
+                         isValidHealthInsight(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['riskLevel', 'riskTier', 'summary', 'confidenceLabel', 'confidenceSubtitle', 'healthScore', 'healthLabel', 'statusHeadline', 'alertTitle', 'alertDescription', 'redFlags', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(insightId);
+      }
+    }
+  }
+}

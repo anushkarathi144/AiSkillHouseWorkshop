@@ -1,0 +1,111 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated VitalSense user profile and check-in streak summary.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the user." },
+        "displayName": { "type": "string", "description": "User's display name for personalized greeting." },
+        "currentStreak": { "type": "integer", "description": "Current consecutive daily check-in streak count." },
+        "lastCheckInDate": { "type": "string", "description": "ISO date string (yyyy-MM-dd) of most recent check-in." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp when created (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when updated (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "displayName", "currentStreak", "createdAt", "updatedAt"]
+    },
+    "SymptomCheckIn": {
+      "title": "SymptomCheckIn",
+      "description": "A quick daily symptom and energy check-in logged by the user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "dateKey": { "type": "string", "description": "ISO date key (yyyy-MM-dd)." },
+        "dayLabel": { "type": "string", "description": "Short 3-letter weekday label (Mon..Sun)." },
+        "energyScore": { "type": "integer", "description": "Wellness/energy rating from 1 to 10." },
+        "symptoms": { "type": "array", "description": "List of selected symptom labels (max 15)." },
+        "severity": { "type": "string", "enum": ["Mild", "Moderate", "Severe"], "description": "Overall symptom severity." },
+        "note": { "type": "string", "description": "Optional free-text context note." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "dateKey", "dayLabel", "energyScore", "symptoms", "severity", "createdAt", "updatedAt"]
+    },
+    "SelfCareStep": {
+      "title": "SelfCareStep",
+      "description": "An interactive daily self-care checklist item.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "title": { "type": "string", "description": "Step title (e.g., Hydration)." },
+        "description": { "type": "string", "description": "Actionable self-care instruction." },
+        "iconKey": { "type": "string", "description": "Icon identifier (water_drop, bedtime, fact_check)." },
+        "completed": { "type": "boolean", "description": "Whether the step is checked off today." },
+        "sortOrder": { "type": "integer", "description": "Display ordering index." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "title", "description", "iconKey", "completed", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "A message in the AI Virtual Doctor consultation thread.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "sender": { "type": "string", "enum": ["user", "doctor"], "description": "Message author role." },
+        "text": { "type": "string", "description": "Message body text." },
+        "quickReplies": { "type": "array", "description": "Optional quick-reply suggestions (max 5)." },
+        "hasAssessmentCard": { "type": "boolean", "description": "Whether an inline preliminary assessment card accompanies this message." },
+        "assessmentTitle": { "type": "string", "description": "Optional assessment card title." },
+        "assessmentSummary": { "type": "string", "description": "Optional assessment card summary." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "sender", "text", "hasAssessmentCard", "createdAt"]
+    },
+    "HealthInsight": {
+      "title": "HealthInsight",
+      "description": "AI-generated early risk assessment and daily health status summary.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "riskLevel": { "type": "string", "description": "Risk banner label (e.g., Low-to-Moderate Risk — Monitor Closely)." },
+        "riskTier": { "type": "string", "enum": ["low", "moderate", "elevated"], "description": "Normalized risk severity tier." },
+        "summary": { "type": "string", "description": "Plain-language AI clinical guidance summary." },
+        "confidenceLabel": { "type": "string", "description": "Confidence badge label." },
+        "confidenceSubtitle": { "type": "string", "description": "Confidence basis subtitle." },
+        "healthScore": { "type": "integer", "description": "Overall wellness score from 0 to 100." },
+        "healthLabel": { "type": "string", "description": "Short wellness label (e.g., Good, Fair, Watch)." },
+        "statusHeadline": { "type": "string", "description": "Short status line for Home dashboard hero card." },
+        "alertTitle": { "type": "string", "description": "Early pattern alert card title." },
+        "alertDescription": { "type": "string", "description": "Early pattern alert card description." },
+        "redFlags": { "type": "array", "description": "List of warning signs to visit a real doctor (max 10)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "riskLevel", "riskTier", "summary", "confidenceLabel", "confidenceSubtitle", "healthScore", "healthLabel", "statusHeadline", "alertTitle", "alertDescription", "redFlags", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user's profile and streak metadata."
+    },
+    "/users/{userId}/checkins/{checkinId}": {
+      "schema": { "$ref": "#/entities/SymptomCheckIn" },
+      "description": "User's daily symptom check-in logs."
+    },
+    "/users/{userId}/selfCare/{stepId}": {
+      "schema": { "$ref": "#/entities/SelfCareStep" },
+      "description": "User's interactive daily self-care checklist items."
+    },
+    "/users/{userId}/chatMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "User's AI Virtual Doctor consultation messages."
+    },
+    "/users/{userId}/insights/{insightId}": {
+      "schema": { "$ref": "#/entities/HealthInsight" },
+      "description": "User's AI-generated early risk and health insights."
+    }
+  }
+}
